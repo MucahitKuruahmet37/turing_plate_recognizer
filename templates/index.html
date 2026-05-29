@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Turing Makinesi - Araç Plaka Tanıyıcı</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="camera-grid"></div>
+    <div class="glass-background"></div>
+    <div class="app-container">
+        <!-- Header -->
+        <header>
+            <div class="logo">
+                <span class="rec-dot"></span>
+                <h1>ANPR Cam-1: Turing Plaka Tanıyıcı</h1>
+            </div>
+            <p class="subtitle">Tek Bantlı Turing Makinesi ile Araç Plaka Formatı (NNLLNNN) Doğrulama Sistemi</p>
+        </header>
+
+        <!-- Main Workspace -->
+        <div class="workspace">
+            <!-- Left Panel: Inputs & Camera Controls -->
+            <div class="control-panel glass-card">
+                <div class="panel-header">
+                    <h2>Kontrol Merkezi</h2>
+                    <span class="system-status" id="system-status">SİSTEM HAZIR</span>
+                </div>
+                
+                <div class="input-group">
+                    <label for="plate-input">Araç Plakası Girişi (Sadece Rakam ve Büyük Harf)</label>
+                    <input type="text" id="plate-input" placeholder="Örn: 34TR456" value="34TR456" autocomplete="off" maxlength="15">
+                </div>
+                <div class="validation-message" id="validation-msg"></div>
+
+                <div class="button-row">
+                    <button id="btn-simulate" class="btn-primary">Kamerayı Çalıştır</button>
+                    <button id="btn-reset" class="btn-secondary" disabled>Sıfırla</button>
+                </div>
+
+                <div class="divider"></div>
+
+                <h3>Doğrulama Test Senaryoları</h3>
+                <div class="test-suite-container">
+                    <div class="test-sub-suite">
+                        <h4>Geçerli Plakalar (Kabul)</h4>
+                        <button class="btn-test btn-test-valid" data-plate="55AB123">55AB123 (Samsun)</button>
+                        <button class="btn-test btn-test-valid" data-plate="34TR456">34TR456 (İstanbul)</button>
+                        <button class="btn-test btn-test-valid" data-plate="06AA789">06AA789 (Ankara)</button>
+                        <button class="btn-test btn-test-valid" data-plate="35IZ350">35IZ350 (İzmir)</button>
+                        <button class="btn-test btn-test-valid" data-plate="01AD999">01AD999 (Adana)</button>
+                    </div>
+                    <div class="test-sub-suite">
+                        <h4>Geçersiz Plakalar (Red)</h4>
+                        <button class="btn-test btn-test-invalid" data-plate="5AB123">5AB123 (Eksik Rakam)</button>
+                        <button class="btn-test btn-test-invalid" data-plate="555AB12">555AB12 (Fazla Rakam)</button>
+                        <button class="btn-test btn-test-invalid" data-plate="34A1234">34A1234 (Eksik Harf)</button>
+                        <button class="btn-test btn-test-invalid" data-plate="34AB12X">34AB12X (Harf Taşması)</button>
+                        <button class="btn-test btn-test-invalid" data-plate="55ab123">55ab123 (Küçük Harf)</button>
+                    </div>
+                </div>
+
+                <div class="divider"></div>
+
+                <h3>Tarama Kontrolleri</h3>
+                <div class="playback-controls">
+                    <button id="btn-prev" class="btn-icon" disabled title="Geri Adım">⏮</button>
+                    <button id="btn-play" class="btn-icon" disabled title="Oynat/Durdur">▶</button>
+                    <button id="btn-next" class="btn-icon" disabled title="İleri Adım">⏭</button>
+                </div>
+
+                <div class="speed-control">
+                    <label for="speed-slider">Tarama Hızı: <span id="speed-val">400ms</span></label>
+                    <input type="range" id="speed-slider" min="50" max="1500" step="50" value="400">
+                </div>
+            </div>
+
+            <!-- Right Panel: ANPR Camera Visualization -->
+            <div class="visualization-panel">
+                <!-- License Plate Screen (Camera Scan View) -->
+                <div class="camera-screen glass-card">
+                    <div class="screen-header">
+                        <div class="rec-label"><span class="rec-blink"></span> ANPR TARAFI: CANLI</div>
+                        <div class="scan-state-badge" id="scan-state-badge">BEKLEMEDE</div>
+                    </div>
+                    
+                    <div class="camera-viewport">
+                        <!-- Camera corners for HUD styling -->
+                        <div class="cam-corner tl"></div>
+                        <div class="cam-corner tr"></div>
+                        <div class="cam-corner bl"></div>
+                        <div class="cam-corner br"></div>
+                        <div class="cam-crosshair">+</div>
+
+                        <!-- Stylized Turkish License Plate -->
+                        <div class="tr-plate" id="license-plate">
+                            <div class="plate-blue-strip">
+                                <span class="eu-stars">★<br>★</span>
+                                <span class="country-code">TR</span>
+                            </div>
+                            <div class="plate-number-container" id="plate-numbers">
+                                <!-- Generated plate chars go here -->
+                                <span class="plate-placeholder">PLAKA YÜKLENİYOR</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Turing Tape Overlay -->
+                    <div class="tape-sub-container">
+                        <div class="tape-header">
+                            <span>Turing Bandı Görünümü</span>
+                            <span id="head-pos">Kafa: Cell 0</span>
+                        </div>
+                        <div class="tape-viewport">
+                            <div class="tape-wrapper" id="tape-wrapper">
+                                <div class="empty-tape-msg">Lütfen kamerayı başlatın</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Simulation Metrics -->
+                <div class="info-grid">
+                    <div class="info-card glass-card">
+                        <h3>Tarayıcı Durumu</h3>
+                        <div class="info-value" id="current-state">-</div>
+                        <div class="info-sub" id="state-desc">Girdi bekleniyor</div>
+                    </div>
+
+                    <div class="info-card glass-card">
+                        <h3>İlerleme</h3>
+                        <div class="info-value" id="step-counter">0 / 0</div>
+                        <div class="info-sub" id="progress-bar-container">
+                            <div class="progress-bar" id="progress-bar"></div>
+                        </div>
+                    </div>
+
+                    <div class="info-card glass-card">
+                        <h3>Okunan Karakter</h3>
+                        <div class="info-value character-glow" id="action-read">-</div>
+                        <div class="info-sub" id="action-desc">Karakter analizi</div>
+                    </div>
+                </div>
+
+                <!-- Result Card (Barrier Gate State) -->
+                <div class="result-card glass-card" id="result-card">
+                    <div class="result-layout">
+                        <div class="barrier-icon" id="barrier-icon">🔒</div>
+                        <div class="result-text">
+                            <h2 id="res-outcome">PLAKA ANALİZİ</h2>
+                            <p id="res-detail">Turing Makinesi format kontrolünü tamamladı.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Active Transition Rule -->
+                <div class="transitions-card glass-card">
+                    <h2>Aktif Geçiş Kuralı</h2>
+                    <div class="transition-rule-viewer" id="active-rule-box">
+                        <div class="rule-component">
+                            <span class="rule-lbl">Durum (Q)</span>
+                            <span class="rule-val" id="rule-state">-</span>
+                        </div>
+                        <span class="rule-arrow">×</span>
+                        <div class="rule-component">
+                            <span class="rule-lbl">Okunan (Σ)</span>
+                            <span class="rule-val" id="rule-read">-</span>
+                        </div>
+                        <span class="rule-arrow">➔</span>
+                        <div class="rule-component">
+                            <span class="rule-lbl">Yeni Durum (Q')</span>
+                            <span class="rule-val" id="rule-next-state">-</span>
+                        </div>
+                        <span class="rule-arrow">,</span>
+                        <div class="rule-component">
+                            <span class="rule-lbl">Yazılan (Γ)</span>
+                            <span class="rule-val" id="rule-write">-</span>
+                        </div>
+                        <span class="rule-arrow">,</span>
+                        <div class="rule-component">
+                            <span class="rule-lbl">Yön (D)</span>
+                            <span class="rule-val" id="rule-move">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- State Descriptions -->
+        <section class="state-explanations glass-card">
+            <h2>Turing Plaka Doğrulama Durum Geçişleri</h2>
+            <div class="states-grid">
+                <div class="state-item">
+                    <code>q0</code>
+                    <div class="state-label">1. Karakter Kontrolü (Rakam)</div>
+                    <p>Banttaki ilk karakteri okur. Karakterin <code>0–9</code> rakamı olması gerekir. Rakam ise <code>q1</code> durumuna geçer, aksi halde RED.</p>
+                </div>
+                <div class="state-item">
+                    <code>q1</code>
+                    <div class="state-label">2. Karakter Kontrolü (Rakam)</div>
+                    <p>Banttaki ikinci karakteri okur. Karakterin <code>0–9</code> rakamı olması gerekir. Rakam ise <code>q2</code> durumuna geçer, aksi halde RED.</p>
+                </div>
+                <div class="state-item">
+                    <code>q2</code>
+                    <div class="state-label">3. Karakter Kontrolü (Harf)</div>
+                    <p>Banttaki üçüncü karakteri okur. Karakterin büyük harf (<code>A–Z</code>) olması gerekir. Harf ise <code>q3</code> durumuna geçer, aksi halde RED.</p>
+                </div>
+                <div class="state-item">
+                    <code>q3</code>
+                    <div class="state-label">4. Karakter Kontrolü (Harf)</div>
+                    <p>Banttaki dördüncü karakteri okur. Karakterin büyük harf (<code>A–Z</code>) olması gerekir. Harf ise <code>q4</code> durumuna geçer, aksi halde RED.</p>
+                </div>
+                <div class="state-item">
+                    <code>q4</code>
+                    <div class="state-label">5. Karakter Kontrolü (Rakam)</div>
+                    <p>Banttaki beşinci karakteri okur. Karakterin <code>0–9</code> rakamı olması gerekir. Rakam ise <code>q5</code> durumuna geçer, aksi halde RED.</p>
+                </div>
+                <div class="state-item">
+                    <code>q5</code>
+                    <div class="state-label">6. Karakter Kontrolü (Rakam)</div>
+                    <p>Banttaki altıncı karakteri okur. Karakterin <code>0–9</code> rakamı olması gerekir. Rakam ise <code>q6</code> durumuna geçer, aksi halde RED.</p>
+                </div>
+                <div class="state-item">
+                    <code>q6</code>
+                    <div class="state-label">7. Karakter Kontrolü (Rakam)</div>
+                    <p>Banttaki yedinci karakteri okur. Karakterin <code>0–9</code> rakamı olması gerekir. Rakam ise <code>q7</code> durumuna geçer, aksi halde RED.</p>
+                </div>
+                <div class="state-item">
+                    <code>q7</code>
+                    <div class="state-label">Uzunluk Kontrolü (Boşluk)</div>
+                    <p>Banttaki sekizinci karakteri okur. Plakanın tam 7 karakter olması gerektiğinden, bu karakterin boşluk (<code>_</code>) olması gerekir. Boşluk ise KABUL durumuna geçer, aksi halde (fazla karakter durumu) RED.</p>
+                </div>
+            </div>
+        </section>
+    </div>
+</body>
+</html>
